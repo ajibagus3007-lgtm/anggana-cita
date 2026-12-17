@@ -9,7 +9,6 @@ import { Button } from '@/components/ui/Button';
 export default function LoginPage() {
   const router = useRouter();
   const [initialized, setInitialized] = useState<boolean | null>(null);
-  const [username, setUsername] = useState('owner');
   const [pin, setPin] = useState('');
   const [forgotMode, setForgotMode] = useState(false);
   const [resetSent, setResetSent] = useState(false);
@@ -44,11 +43,11 @@ export default function LoginPage() {
       const res = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username, password: pin }),
+        body: JSON.stringify({ username: 'owner', password: pin }),
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
-        throw new Error(json.message || json.error || 'Autentikasi gagal.');
+        throw new Error(json.message || json.error || 'PIN salah.');
       }
       router.push('/');
       router.refresh();
@@ -67,7 +66,7 @@ export default function LoginPage() {
       const res = await fetch('/api/auth/request-pin-reset', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username }),
+        body: JSON.stringify({ username: 'owner' }),
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json.message || json.error || 'Gagal mengirim kode reset.');
@@ -89,7 +88,7 @@ export default function LoginPage() {
       const res = await fetch('/api/auth/reset-pin', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username, code: resetCode, newPin }),
+        body: JSON.stringify({ username: 'owner', code: resetCode, newPin }),
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json.message || json.error || 'Reset PIN gagal.');
@@ -116,28 +115,13 @@ export default function LoginPage() {
             {forgotMode
               ? 'Reset PIN Owner melalui Telegram terverifikasi'
               : initialized === false
-                ? 'Daftarkan PIN Owner lokal (sekali saja, di-hash scrypt)'
+                ? 'Daftarkan PIN Owner (sekali saja, di-hash scrypt)'
                 : 'Masukkan PIN untuk mengakses Personal Operating System'}
           </p>
         </div>
 
         {!forgotMode ? (
           <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <label htmlFor="login-username" className="block text-xs font-medium text-[var(--color-text-secondary)] mb-1">
-                Username
-              </label>
-              <input
-                id="login-username"
-                type="text"
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                required
-                autoComplete="username"
-                className="w-full min-h-11 h-11 px-3.5 rounded-[var(--radius-small)] border border-[var(--color-border)] bg-[var(--color-surface)] text-sm"
-              />
-            </div>
-
             <div>
               <label htmlFor="login-pin" className="block text-xs font-medium text-[var(--color-text-secondary)] mb-1">
                 PIN {initialized === false ? '(minimal 4 digit/karakter)' : ''}
@@ -148,11 +132,12 @@ export default function LoginPage() {
                 inputMode="numeric"
                 value={pin}
                 onChange={(e) => setPin(e.target.value)}
-                placeholder="Masukkan PIN (misal 6 digit)"
+                placeholder="Masukkan PIN"
                 required
                 minLength={4}
+                autoFocus
                 autoComplete={initialized === false ? 'new-password' : 'current-password'}
-                className="w-full min-h-11 h-11 px-3.5 rounded-[var(--radius-small)] border border-[var(--color-border)] bg-[var(--color-surface)] text-sm"
+                className="w-full min-h-11 h-11 px-3.5 rounded-[var(--radius-small)] border border-[var(--color-border)] bg-[var(--color-surface)] text-sm text-center tracking-widest"
               />
             </div>
 
@@ -210,7 +195,7 @@ export default function LoginPage() {
                     onChange={(e) => setResetCode(e.target.value)}
                     placeholder="6 digit kode dari Telegram"
                     required
-                    className="w-full min-h-11 h-11 px-3.5 rounded-[var(--radius-small)] border border-[var(--color-border)] bg-[var(--color-surface)] text-sm"
+                    className="w-full min-h-11 h-11 px-3.5 rounded-[var(--radius-small)] border border-[var(--color-border)] bg-[var(--color-surface)] text-sm text-center tracking-widest"
                   />
                 </div>
                 <div>
@@ -226,7 +211,7 @@ export default function LoginPage() {
                     placeholder="Masukkan PIN baru"
                     required
                     minLength={4}
-                    className="w-full min-h-11 h-11 px-3.5 rounded-[var(--radius-small)] border border-[var(--color-border)] bg-[var(--color-surface)] text-sm"
+                    className="w-full min-h-11 h-11 px-3.5 rounded-[var(--radius-small)] border border-[var(--color-border)] bg-[var(--color-surface)] text-sm text-center tracking-widest"
                   />
                 </div>
                 <Button type="submit" variant="primary" size="md" disabled={submitting} className="w-full">
@@ -255,7 +240,7 @@ export default function LoginPage() {
 
         <div className="pt-3 border-t border-[var(--color-border)] flex items-center justify-center gap-1.5 text-xs text-[var(--color-text-secondary)]">
           <ShieldCheck className="h-4 w-4 text-[var(--color-success)]" aria-hidden="true" />
-          <span>HttpOnly Session • CSRF &amp; Rate Limit Aktif</span>
+          <span>PIN Only • HttpOnly Session • Rate Limit Aktif</span>
         </div>
       </Card>
     </div>
