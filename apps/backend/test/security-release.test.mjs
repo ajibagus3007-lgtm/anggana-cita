@@ -131,3 +131,76 @@ test('Stage 8 Security: scrypt hashing, session expiry, logout invalidation, rat
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('Stage 8 PIN & Forgot PIN: 6-digit PIN setup, Telegram reset code, and old PIN invalidation', async () => {
+  const { dir, dbPath } = makeTempDb();
+  const memoryStore = new SqliteMemoryAdapter(dbPath);
+  const taskStore = new SqliteTaskProjectStore(dbPath);
+  const interactionStore = new SqliteInteractionStore(dbPath);
+  const opsStore = new SqliteOpsStore(dbPath);
+  const authStore = new SqliteAuthStore(dbPath);
+
+  let sentResetText = '';
+  const server = createApiServer({
+    memoryStore, taskStore, interactionStore, opsStore, authStore, memoryDbPath: dbPath,
+    serviceToken: 'svc-pin-test',
+    sendTelegramReply: async ({ text }) => {
+      sentResetText = text;
+      return { ok: true };
+    }
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${server.address().port}/api/v1`;
+
+  try {
+    // 1. Setup with 6-digit PIN
+    const setupRes = await fetch(`${base}/auth/setup`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'owner', password: '123456' })
+    });
+    assert.equal(setupRes.status, 201);
+
+    // 2. Request PIN reset -> sends 6-digit code to Telegram mock (never returned in HTTP response)
+    const reqReset = await fetch(`${base}/auth/request-pin-reset`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'owner' })
+    });
+    assert.equal(reqReset.status, 200);
+    const reqJson = await reqReset.json();
+    assert.equal(reqJson.ok, true);
+    assert.equal(reqJson.code, undefined);
+
+    const codeMatch = sentResetText.match(/(\d{6})/);
+    assert.ok(codeMatch);
+
+    // 3. Reset PIN using code from Telegram
+    const resetRes = await fetch(`${base}/auth/reset-pin`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'owner', code: codeMatch[1], newPin: '654321' })
+    });
+    assert.equal(resetRes.status, 200);
+    assert.ok((await resetRes.json()).token);
+
+    // 4. Old PIN rejected, new PIN accepted
+    const oldLogin = await fetch(`${base}/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'owner', password: '123456' })
+    });
+    assert.equal(oldLogin.status, 401);
+
+    const newLogin = await fetch(`${base}/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'owner', password: '654321' })
+    });
+    assert.equal(newLogin.status, 200);
+  } finally {
+    server.close();
+    memoryStore.close(); taskStore.close(); interactionStore.close(); opsStore.close(); authStore.close();
+    try { rmSync(dir, { recursive: true, force: true }); } catch {}
+  }
+});

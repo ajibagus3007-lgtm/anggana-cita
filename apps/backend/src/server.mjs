@@ -158,6 +158,45 @@ export function createApiServer({
         return sendJson(res, 200, { ok: true });
       }
 
+      if (method === 'POST' && path === '/api/v1/auth/request-pin-reset' && authStore) {
+        const rate = loginLimiter.check(req.socket?.remoteAddress || 'local');
+        if (!rate.allowed) {
+          return sendJson(res, 429, { code: 'RATE_LIMITED', message: `Terlalu banyak percobaan. Coba lagi dalam ${rate.retryAfterSec} detik.` });
+        }
+        const body = await readJsonBody(req);
+        const reset = authStore.createPinResetCode({ username: body.username || 'owner' });
+        if (!reset) {
+          return sendJson(res, 404, { code: 'NOT_FOUND', message: 'Akun owner belum terdaftar.' });
+        }
+        const chatMatch = String(reset.ownerId).match(/^tg:(\d+)$/);
+        if (!chatMatch) {
+          return sendJson(res, 422, { code: 'TELEGRAM_NOT_CONFIGURED', message: 'Chat ID Telegram owner belum terkonfigurasi.' });
+        }
+        const sendRes = await sendTelegramReply({
+          botToken: telegramBotToken,
+          chatId: Number(chatMatch[1]),
+          text: `Kode Reset PIN Anggana Cita: ${reset.code}\nBerlaku 10 menit. Jangan bagikan kode ini.`
+        });
+        if (!sendRes.ok) {
+          return sendJson(res, 502, { code: 'TELEGRAM_DELIVERY_FAILED', message: 'Gagal mengirim kode reset ke Telegram.' });
+        }
+        return sendJson(res, 200, { ok: true, expiresAt: reset.expiresAt });
+      }
+
+      if (method === 'POST' && path === '/api/v1/auth/reset-pin' && authStore) {
+        const rate = loginLimiter.check(req.socket?.remoteAddress || 'local');
+        if (!rate.allowed) {
+          return sendJson(res, 429, { code: 'RATE_LIMITED', message: `Terlalu banyak percobaan. Coba lagi dalam ${rate.retryAfterSec} detik.` });
+        }
+        const body = await readJsonBody(req);
+        const session = authStore.resetPinWithCode({
+          username: body.username || 'owner',
+          code: body.code,
+          newPin: body.newPin
+        });
+        return sendJson(res, 200, session);
+      }
+
       // Internal worker routes (ServiceBearer ONLY)
       if (path.startsWith('/api/v1/internal/')) {
         const bearer = extractBearer(req);

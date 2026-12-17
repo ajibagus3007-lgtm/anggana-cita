@@ -28,6 +28,15 @@ CREATE TABLE IF NOT EXISTS auth_sessions (
 
 CREATE INDEX IF NOT EXISTS idx_auth_sess_token ON auth_sessions(token_hash);
 
+CREATE TABLE IF NOT EXISTS auth_pin_resets (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  code_hash TEXT NOT NULL,
+  expires_at TEXT NOT NULL,
+  used_at TEXT,
+  created_at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS family_records (
   id TEXT PRIMARY KEY,
   owner_id TEXT NOT NULL,
@@ -42,8 +51,8 @@ CREATE INDEX IF NOT EXISTS idx_family_owner ON family_records(owner_id);
 `;
 
 export function hashPassword(password) {
-  if (typeof password !== 'string' || password.length < 8) {
-    throw new Error('Password minimal 8 karakter.');
+  if (typeof password !== 'string' || password.trim().length < 4) {
+    throw new Error('PIN/Password minimal 4 karakter.');
   }
   const salt = randomBytes(16).toString('hex');
   const derived = scryptSync(password, salt, 64).toString('hex');
@@ -184,6 +193,52 @@ export class SqliteAuthStore {
     const res = this.db.prepare('UPDATE auth_sessions SET revoked_at = ? WHERE token_hash = ? AND revoked_at IS NULL')
       .run(new Date().toISOString(), tokenHash);
     return res.changes > 0;
+  }
+
+  createPinResetCode({ username = 'owner', ttlMs = 10 * 60_000, now = new Date() } = {}) {
+    const cleanUser = String(username || 'owner').trim().toLowerCase();
+    const user = this.db.prepare('SELECT * FROM auth_users WHERE username = ?').get(cleanUser);
+    if (!user) return null;
+
+    const code = String(Math.floor(100000 + Math.random() * 900000));
+    const codeHash = hashSessionToken(code);
+    const expiresAt = new Date(now.getTime() + ttlMs).toISOString();
+    this.db.prepare(`
+      INSERT INTO auth_pin_resets (id, user_id, code_hash, expires_at, used_at, created_at)
+      VALUES (?, ?, ?, ?, NULL, ?)
+    `).run(randomUUID(), user.id, codeHash, expiresAt, now.toISOString());
+
+    return { code, ownerId: user.owner_id, username: user.username, expiresAt };
+  }
+
+  resetPinWithCode({ username = 'owner', code, newPin, now = new Date() }) {
+    const cleanUser = String(username || 'owner').trim().toLowerCase();
+    const user = this.db.prepare('SELECT * FROM auth_users WHERE username = ?').get(cleanUser);
+    if (!user) {
+      throw Object.assign(new Error('Akun owner tidak ditemukan.'), { statusCode: 404 });
+    }
+    const codeHash = hashSessionToken(String(code || '').trim());
+    const resetRow = this.db
+      .prepare('SELECT * FROM auth_pin_resets WHERE user_id = ? AND code_hash = ? AND used_at IS NULL ORDER BY created_at DESC LIMIT 1')
+      .get(user.id, codeHash);
+
+    if (!resetRow || new Date(resetRow.expires_at).getTime() <= now.getTime()) {
+      throw Object.assign(new Error('Kode reset PIN salah atau sudah kedaluwarsa.'), { statusCode: 401 });
+    }
+
+    let pwHash;
+    try {
+      pwHash = hashPassword(newPin);
+    } catch (err) {
+      throw Object.assign(err, { statusCode: 422 });
+    }
+
+    const nowIso = now.toISOString();
+    this.db.prepare('UPDATE auth_pin_resets SET used_at = ? WHERE id = ?').run(nowIso, resetRow.id);
+    this.db.prepare('UPDATE auth_users SET password_hash = ?, updated_at = ? WHERE id = ?').run(pwHash, nowIso, user.id);
+    this.db.prepare('UPDATE auth_sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL').run(nowIso, user.id);
+
+    return this.authenticate({ username: cleanUser, password: newPin, now });
   }
 
   // ==================== FAMILY COMPASS (AES-256-GCM) ====================
