@@ -1,0 +1,506 @@
+openapi: 3.1.0
+info:
+  title: Anggana Cita API
+  version: 1.2b
+  description: >-
+    Proposed private API contract for the single-user Anggana Cita MVP.
+    User routes require a user JWT. Internal routes require a separate service token
+    and must never be called from the browser.
+servers:
+  - url: https://{app-host}/api/v1
+    variables:
+      app-host:
+        default: anggana-cita.example.com
+  - url: http://localhost:3000/api/v1
+    description: Local development
+security:
+  - UserBearer: []
+paths:
+  /healthz:
+    get:
+      summary: Read basic API health
+      security: []
+      responses:
+        '200':
+          description: API is healthy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+  /dashboard/summary:
+    get:
+      summary: Get Home dashboard summary
+      responses:
+        '200':
+          description: Dashboard data
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  date: { type: string, format: date }
+                  timezone: { type: string, example: Asia/Jakarta }
+                  topTasks:
+                    type: array
+                    maxItems: 3
+                    items: { $ref: '#/components/schemas/Task' }
+                  pendingApprovals: { type: integer }
+                  systemStatus: { type: string, enum: [healthy, warning, critical] }
+                  nextDeadline: { type: [string, 'null'], format: date-time }
+                required: [date, timezone, topTasks, pendingApprovals, systemStatus]
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /projects:
+    get:
+      summary: List projects
+      parameters:
+        - in: query
+          name: status
+          schema: { type: string, enum: [active, paused, completed, archived] }
+      responses:
+        '200':
+          description: Project list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Project' }
+                required: [data]
+    post:
+      summary: Create project
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProjectInput' }
+      responses:
+        '201':
+          description: Project created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Project' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /tasks:
+    get:
+      summary: List tasks
+      parameters:
+        - in: query
+          name: status
+          schema: { type: string, enum: [todo, in_progress, blocked, done, cancelled] }
+        - in: query
+          name: dueBefore
+          schema: { type: string, format: date-time }
+        - in: query
+          name: projectId
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Task list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Task' }
+                required: [data]
+    post:
+      summary: Create task
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TaskInput' }
+      responses:
+        '201':
+          description: Task created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Task' }
+  /tasks/{taskId}:
+    patch:
+      summary: Update task
+      parameters:
+        - $ref: '#/components/parameters/TaskId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TaskPatch' }
+      responses:
+        '200':
+          description: Updated task
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Task' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /approvals:
+    get:
+      summary: List approval requests
+      parameters:
+        - in: query
+          name: status
+          schema: { type: string, enum: [pending, approved, rejected, executed, verified, expired, cancelled] }
+      responses:
+        '200':
+          description: Approval list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Approval' }
+                required: [data]
+  /approvals/{approvalId}:
+    get:
+      summary: Read one approval request and its immutable preview
+      parameters:
+        - $ref: '#/components/parameters/ApprovalId'
+      responses:
+        '200':
+          description: Approval request
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Approval' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /approvals/{approvalId}/decision:
+    post:
+      summary: Approve or reject an action
+      description: >-
+        Server recomputes payload hash, checks expiry, verifies owner, and consumes
+        the approval exactly once. Changed payloads require a new approval request.
+      parameters:
+        - $ref: '#/components/parameters/ApprovalId'
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema: { type: string, minLength: 8, maxLength: 128 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                decision: { type: string, enum: [approve, reject] }
+                reason: { type: [string, 'null'], maxLength: 500 }
+              required: [decision]
+      responses:
+        '200':
+          description: Decision recorded
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApprovalDecisionResult' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '410':
+          description: Approval expired
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /content:
+    get:
+      summary: List content items
+      responses:
+        '200':
+          description: Content list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/ContentItem' }
+                required: [data]
+    post:
+      summary: Register a content item
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ContentItemInput' }
+      responses:
+        '201':
+          description: Content item created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ContentItem' }
+  /publishing-jobs:
+    get:
+      summary: List publishing jobs
+      parameters:
+        - in: query
+          name: status
+          schema: { type: string }
+        - in: query
+          name: from
+          schema: { type: string, format: date-time }
+        - in: query
+          name: to
+          schema: { type: string, format: date-time }
+      responses:
+        '200':
+          description: Publishing jobs
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/PublishingJob' }
+                required: [data]
+    post:
+      summary: Create a publishing job
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema: { type: string, minLength: 8, maxLength: 128 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PublishingJobInput' }
+      responses:
+        '201':
+          description: Publishing job created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PublishingJob' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /internal/automation-jobs/claim:
+    post:
+      summary: Claim one or more runnable automation jobs
+      description: Internal worker endpoint. Must not be exposed to browser clients.
+      security:
+        - ServiceBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                workerId: { type: string, minLength: 1 }
+                limit: { type: integer, minimum: 1, maximum: 10, default: 1 }
+                jobTypes:
+                  type: array
+                  items: { type: string }
+              required: [workerId]
+      responses:
+        '200':
+          description: Claimed jobs
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/AutomationJob' }
+                required: [data]
+  /internal/automation-jobs/{jobId}/complete:
+    post:
+      summary: Complete or fail an automation job
+      security:
+        - ServiceBearer: []
+      parameters:
+        - in: path
+          name: jobId
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status: { type: string, enum: [succeeded, failed] }
+                result: { type: object, additionalProperties: true }
+                errorMessage: { type: [string, 'null'] }
+              required: [status]
+      responses:
+        '200':
+          description: Job state updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AutomationJob' }
+  /internal/telegram-updates:
+    post:
+      summary: Persist a Telegram update from the local Poller
+      security:
+        - ServiceBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                updateId: { type: integer, format: int64 }
+                updateType: { type: string, enum: [message, callback_query] }
+                telegramUserId: { type: integer, format: int64 }
+                chatId: { type: integer, format: int64 }
+                payload: { type: object, additionalProperties: true }
+              required: [updateId, updateType, payload]
+      responses:
+        '202':
+          description: Update persisted or already received
+components:
+  securitySchemes:
+    UserBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    ServiceBearer:
+      type: http
+      scheme: bearer
+      description: Private service token for local workers only
+  parameters:
+    TaskId:
+      in: path
+      name: taskId
+      required: true
+      schema: { type: string, format: uuid }
+    ApprovalId:
+      in: path
+      name: approvalId
+      required: true
+      schema: { type: string, format: uuid }
+  responses:
+    Unauthorized:
+      description: Authentication required
+    NotFound:
+      description: Resource not found or not owned by current user
+    Conflict:
+      description: Idempotency conflict or state transition conflict
+    ValidationError:
+      description: Request validation failed
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+  schemas:
+    Health:
+      type: object
+      properties:
+        status: { type: string, enum: [ok, degraded] }
+        timestamp: { type: string, format: date-time }
+      required: [status, timestamp]
+    Error:
+      type: object
+      properties:
+        code: { type: string }
+        message: { type: string }
+        requestId: { type: string }
+      required: [code, message]
+    ProjectInput:
+      type: object
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120 }
+        description: { type: [string, 'null'], maxLength: 2000 }
+        targetDate: { type: [string, 'null'], format: date }
+      required: [name]
+    Project:
+      allOf:
+        - $ref: '#/components/schemas/ProjectInput'
+        - type: object
+          properties:
+            id: { type: string, format: uuid }
+            status: { type: string, enum: [active, paused, completed, archived] }
+            createdAt: { type: string, format: date-time }
+          required: [id, status, createdAt]
+    TaskInput:
+      type: object
+      properties:
+        title: { type: string, minLength: 1, maxLength: 180 }
+        description: { type: [string, 'null'], maxLength: 4000 }
+        projectId: { type: [string, 'null'], format: uuid }
+        priority: { type: string, enum: [low, medium, high, urgent], default: medium }
+        dueAt: { type: [string, 'null'], format: date-time }
+      required: [title]
+    TaskPatch:
+      type: object
+      properties:
+        title: { type: string, minLength: 1, maxLength: 180 }
+        description: { type: [string, 'null'] }
+        status: { type: string, enum: [todo, in_progress, blocked, done, cancelled] }
+        priority: { type: string, enum: [low, medium, high, urgent] }
+        dueAt: { type: [string, 'null'], format: date-time }
+    Task:
+      allOf:
+        - $ref: '#/components/schemas/TaskInput'
+        - type: object
+          properties:
+            id: { type: string, format: uuid }
+            status: { type: string, enum: [todo, in_progress, blocked, done, cancelled] }
+            createdAt: { type: string, format: date-time }
+          required: [id, status, createdAt]
+    Approval:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        actionType: { type: string }
+        riskLevel: { type: string, enum: [low, medium, high] }
+        status: { type: string, enum: [pending, approved, rejected, executed, verified, expired, cancelled] }
+        payload: { type: object, additionalProperties: true }
+        payloadHash: { type: string }
+        expiresAt: { type: [string, 'null'], format: date-time }
+      required: [id, actionType, riskLevel, status, payloadHash]
+    ApprovalDecisionResult:
+      type: object
+      properties:
+        approvalId: { type: string, format: uuid }
+        status: { type: string, enum: [approved, rejected, expired] }
+        decidedAt: { type: string, format: date-time }
+      required: [approvalId, status, decidedAt]
+    ContentItemInput:
+      type: object
+      properties:
+        title: { type: string, minLength: 1, maxLength: 120 }
+        description: { type: [string, 'null'] }
+        caption: { type: [string, 'null'] }
+        contentFormat: { type: string, enum: [short, long_form, carousel, podcast, other] }
+        sourceAssetId: { type: [string, 'null'], format: uuid }
+        aiGenerated: { type: boolean, default: false }
+      required: [title, contentFormat]
+    ContentItem:
+      allOf:
+        - $ref: '#/components/schemas/ContentItemInput'
+        - type: object
+          properties:
+            id: { type: string, format: uuid }
+            validationStatus: { type: string, enum: [pending, passed, failed] }
+            createdAt: { type: string, format: date-time }
+          required: [id, validationStatus, createdAt]
+    PublishingJobInput:
+      type: object
+      properties:
+        contentItemId: { type: string, format: uuid }
+        platformAccountId: { type: string, format: uuid }
+        scheduledAt: { type: [string, 'null'], format: date-time }
+        approvalRequestId: { type: [string, 'null'], format: uuid }
+      required: [contentItemId, platformAccountId]
+    PublishingJob:
+      allOf:
+        - $ref: '#/components/schemas/PublishingJobInput'
+        - type: object
+          properties:
+            id: { type: string, format: uuid }
+            status: { type: string, enum: [draft, awaiting_approval, approved, scheduled, uploading, published, failed, missed_approval, cancelled] }
+            externalPostId: { type: [string, 'null'] }
+            createdAt: { type: string, format: date-time }
+          required: [id, status, createdAt]
+    AutomationJob:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        jobType: { type: string }
+        payload: { type: object, additionalProperties: true }
+        status: { type: string, enum: [claimed, running] }
+        attemptCount: { type: integer }
+      required: [id, jobType, payload, status]

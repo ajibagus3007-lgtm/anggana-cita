@@ -1,0 +1,385 @@
+{
+  "id": "wf01TaskProjectAuto",
+  "name": "anggana-wf01-task-project",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "internal/wf01-task-project",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "wf01-webhook",
+      "name": "Internal Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "webhookId": "anggana-wf01-task-project",
+      "position": [160, 240]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 5
+            }
+          ]
+        }
+      },
+      "id": "wf01-schedule",
+      "name": "Schedule Every 5m",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [160, 420]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.headers['x-anggana-local-secret'] }}",
+              "operation": "equal",
+              "value2": "={{ $env.TELEGRAM_LOCAL_WEBHOOK_SECRET }}"
+            }
+          ]
+        }
+      },
+      "id": "wf01-verify-secret",
+      "name": "Verify Local Secret",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [380, 240]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ ($env.BACKEND_INTERNAL_URL || 'http://127.0.0.1:3000') + '/api/v1/internal/automation-jobs/claim' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Authorization", "value": "={{ 'Bearer ' + $env.N8N_SERVICE_TOKEN }}" },
+            { "name": "Content-Type", "value": "application/json" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workerId: 'n8n-wf01', limit: 1, jobTypes: ['task_deadline_check', 'project_stale_check'], leaseSeconds: 120 }) }}",
+        "options": { "timeout": 10000 }
+      },
+      "id": "wf01-claim-job",
+      "name": "Claim Job",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [600, 320]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "number": [
+            {
+              "value1": "={{ ($json.data || []).length }}",
+              "operation": "larger",
+              "value2": 0
+            }
+          ]
+        }
+      },
+      "id": "wf01-if-claimed",
+      "name": "IF Job Claimed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [820, 320]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ ($env.BACKEND_INTERNAL_URL || 'http://127.0.0.1:3000') + '/api/v1/internal/automation-jobs/' + $json.data[0].id + '/evaluate-task-project' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Authorization", "value": "={{ 'Bearer ' + $env.N8N_SERVICE_TOKEN }}" },
+            { "name": "Content-Type", "value": "application/json" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workerId: 'n8n-wf01' }) }}",
+        "options": { "timeout": 10000 }
+      },
+      "id": "wf01-evaluate",
+      "name": "Evaluate Task or Project",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1040, 240],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ Boolean($json.ok) && !$json.error }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "id": "wf01-if-eval-ok",
+      "name": "IF Evaluation OK?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [1260, 240]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ ($env.BACKEND_INTERNAL_URL || 'http://127.0.0.1:3000') + '/api/v1/internal/automation-jobs/' + $json.jobId + '/complete' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Authorization", "value": "={{ 'Bearer ' + $env.N8N_SERVICE_TOKEN }}" },
+            { "name": "Idempotency-Key", "value": "={{ 'cb-ok-' + $json.jobId + '-a' + $('Claim Job').item.json.data[0].attemptCount }}" },
+            { "name": "Content-Type", "value": "application/json" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workerId: 'n8n-wf01', status: 'succeeded', result: $json.evaluation, outboxEvent: $json.shouldNotify ? { eventType: 'telegram_notification', idempotencyKey: 'wf01-notify:' + $json.jobId, payload: { ownerId: $json.ownerId, message: $json.notifyMessage } } : null }) }}",
+        "options": { "timeout": 10000 }
+      },
+      "id": "wf01-complete-ok",
+      "name": "Complete Job Succeeded",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1480, 180]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ ($env.BACKEND_INTERNAL_URL || 'http://127.0.0.1:3000') + '/api/v1/internal/automation-jobs/' + $('Claim Job').item.json.data[0].id + '/complete' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Authorization", "value": "={{ 'Bearer ' + $env.N8N_SERVICE_TOKEN }}" },
+            { "name": "Idempotency-Key", "value": "={{ 'cb-fail-' + $('Claim Job').item.json.data[0].id + '-a' + $('Claim Job').item.json.data[0].attemptCount }}" },
+            { "name": "Content-Type", "value": "application/json" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workerId: 'n8n-wf01', status: 'failed', retryable: $json.retryable !== false, errorMessage: $json.message || $json.error?.message || 'Evaluation failed' }) }}",
+        "options": { "timeout": 10000 }
+      },
+      "id": "wf01-complete-fail",
+      "name": "Complete Job Failed",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1480, 360]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ ($env.BACKEND_INTERNAL_URL || 'http://127.0.0.1:3000') + '/api/v1/internal/notification-outbox/claim' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Authorization", "value": "={{ 'Bearer ' + $env.N8N_SERVICE_TOKEN }}" },
+            { "name": "Content-Type", "value": "application/json" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workerId: 'n8n-wf01-outbox', limit: 1, leaseSeconds: 60 }) }}",
+        "options": { "timeout": 10000 }
+      },
+      "id": "wf01-claim-outbox",
+      "name": "Claim Outbox",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1720, 280]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "number": [
+            {
+              "value1": "={{ ($json.data || []).length }}",
+              "operation": "larger",
+              "value2": 0
+            }
+          ]
+        }
+      },
+      "id": "wf01-if-outbox",
+      "name": "IF Outbox Claimed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [1940, 280]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ ($env.BACKEND_INTERNAL_URL || 'http://127.0.0.1:3000') + '/api/v1/internal/telegram/notify' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Authorization", "value": "={{ 'Bearer ' + $env.N8N_SERVICE_TOKEN }}" },
+            { "name": "Content-Type", "value": "application/json" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ ownerId: $json.data[0].ownerId, outboxId: $json.data[0].id, message: $json.data[0].payload.message }) }}",
+        "options": { "timeout": 10000 }
+      },
+      "id": "wf01-deliver-outbox",
+      "name": "Deliver Outbox Telegram",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [2160, 220],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ Boolean($json.delivered) && !$json.error }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "id": "wf01-if-delivered",
+      "name": "IF Delivery OK?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [2380, 220]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ ($env.BACKEND_INTERNAL_URL || 'http://127.0.0.1:3000') + '/api/v1/internal/notification-outbox/' + $('Claim Outbox').item.json.data[0].id + '/complete' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Authorization", "value": "={{ 'Bearer ' + $env.N8N_SERVICE_TOKEN }}" },
+            { "name": "Content-Type", "value": "application/json" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workerId: 'n8n-wf01-outbox' }) }}",
+        "options": { "timeout": 10000 }
+      },
+      "id": "wf01-complete-outbox",
+      "name": "Complete Outbox",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [2600, 140]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ ($env.BACKEND_INTERNAL_URL || 'http://127.0.0.1:3000') + '/api/v1/internal/notification-outbox/' + $('Claim Outbox').item.json.data[0].id + '/fail' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Authorization", "value": "={{ 'Bearer ' + $env.N8N_SERVICE_TOKEN }}" },
+            { "name": "Content-Type", "value": "application/json" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workerId: 'n8n-wf01-outbox', errorMessage: $json.error?.message || 'Telegram delivery failed', retryable: true }) }}",
+        "options": { "timeout": 10000 }
+      },
+      "id": "wf01-fail-outbox",
+      "name": "Fail Outbox",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [2600, 300]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: true, jobClaimed: ($('Claim Job').item.json.data || []).length, outboxClaimed: ($('Claim Outbox').item.json.data || []).length }) }}",
+        "options": { "responseCode": 200 }
+      },
+      "id": "wf01-respond-ok",
+      "name": "Respond 200 OK",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [2840, 260]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: false, claimed: 1, jobId: $json.id, status: $json.status }) }}",
+        "options": { "responseCode": 200 }
+      },
+      "id": "wf01-respond-fail",
+      "name": "Respond Eval Failed",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1720, 440]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\"ok\":false,\"error\":\"unauthorized\"}",
+        "options": { "responseCode": 401 }
+      },
+      "id": "wf01-respond-401",
+      "name": "Respond 401",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [600, 120]
+    }
+  ],
+  "connections": {
+    "Internal Webhook": { "main": [[{ "node": "Verify Local Secret", "type": "main", "index": 0 }]] },
+    "Schedule Every 5m": { "main": [[{ "node": "Claim Job", "type": "main", "index": 0 }]] },
+    "Verify Local Secret": {
+      "main": [
+        [{ "node": "Claim Job", "type": "main", "index": 0 }],
+        [{ "node": "Respond 401", "type": "main", "index": 0 }]
+      ]
+    },
+    "Claim Job": { "main": [[{ "node": "IF Job Claimed?", "type": "main", "index": 0 }]] },
+    "IF Job Claimed?": {
+      "main": [
+        [{ "node": "Evaluate Task or Project", "type": "main", "index": 0 }],
+        [{ "node": "Claim Outbox", "type": "main", "index": 0 }]
+      ]
+    },
+    "Evaluate Task or Project": { "main": [[{ "node": "IF Evaluation OK?", "type": "main", "index": 0 }]] },
+    "IF Evaluation OK?": {
+      "main": [
+        [{ "node": "Complete Job Succeeded", "type": "main", "index": 0 }],
+        [{ "node": "Complete Job Failed", "type": "main", "index": 0 }]
+      ]
+    },
+    "Complete Job Succeeded": { "main": [[{ "node": "Claim Outbox", "type": "main", "index": 0 }]] },
+    "Complete Job Failed": { "main": [[{ "node": "Respond Eval Failed", "type": "main", "index": 0 }]] },
+    "Claim Outbox": { "main": [[{ "node": "IF Outbox Claimed?", "type": "main", "index": 0 }]] },
+    "IF Outbox Claimed?": {
+      "main": [
+        [{ "node": "Deliver Outbox Telegram", "type": "main", "index": 0 }],
+        [{ "node": "Respond 200 OK", "type": "main", "index": 0 }]
+      ]
+    },
+    "Deliver Outbox Telegram": { "main": [[{ "node": "IF Delivery OK?", "type": "main", "index": 0 }]] },
+    "IF Delivery OK?": {
+      "main": [
+        [{ "node": "Complete Outbox", "type": "main", "index": 0 }],
+        [{ "node": "Fail Outbox", "type": "main", "index": 0 }]
+      ]
+    },
+    "Complete Outbox": { "main": [[{ "node": "Respond 200 OK", "type": "main", "index": 0 }]] },
+    "Fail Outbox": { "main": [[{ "node": "Respond 200 OK", "type": "main", "index": 0 }]] }
+  },
+  "active": true,
+  "settings": { "executionOrder": "v1" }
+}

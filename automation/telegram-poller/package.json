@@ -1,0 +1,10 @@
+{
+  "name": "@anggana-cita/telegram-poller",
+  "version": "1.2.0-beta.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node src/index.mjs",
+    "test": "node --test test/*.test.mjs"
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "$schema": "anggana-cita-initial-profile-v1.2b",
+  "note": "Template kosong dan contoh format. Jangan isi data sensitif, API key, token, atau data Family Compass.",
+  "categories": {
+    "Personal": [],
+    "Professional": [],
+    "Projects": [],
+    "Preferences": [],
+    "Decisions": [],
+    "Goals": []
+  },
+  "exampleItemFormat": {
+    "category": "Preferences",
+    "key": "contoh_gaya_komunikasi",
+    "value": "Ringkas, langsung ke solusi, bahasa Indonesia santai",
+    "source": "manual",
+    "sensitivity": "normal",
+    "aiEligible": true
+  }
+}

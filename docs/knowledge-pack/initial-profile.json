@@ -1,0 +1,151 @@
+{
+  "$schema": "anggana-cita-initial-profile-v1.2b",
+  "note": "Profil awal pemilik yang sudah terkonfirmasi. Saat diimpor melalui /api/v1/memories/bootstrap, seluruh item berstatus 'proposed' (belum active).",
+  "categories": {
+    "Personal": [
+      {
+        "key": "primary_language",
+        "value": "Bahasa Indonesia",
+        "source": "manual",
+        "sensitivity": "normal",
+        "aiEligible": true
+      }
+    ],
+    "Professional": [
+      {
+        "key": "profession",
+        "value": "Guru Digital Literacy & Computing",
+        "source": "manual",
+        "sensitivity": "normal",
+        "aiEligible": true
+      },
+      {
+        "key": "education_background",
+        "value": "S1 Ilmu Komunikasi, konsentrasi Digital Communications",
+        "source": "manual",
+        "sensitivity": "normal",
+        "aiEligible": true
+      },
+      {
+        "key": "skills",
+        "value": "digital marketing, content creation, multimedia design, dan AI",
+        "source": "manual",
+        "sensitivity": "normal",
+        "aiEligible": true
+      }
+    ],
+    "Projects": [
+      {
+        "key": "anggana_cita",
+        "value": "Personal Operating System",
+        "source": "manual",
+        "sensitivity": "normal",
+        "aiEligible": true
+      },
+      {
+        "key": "dikaji_academy",
+        "value": "Edukasi dan pelatihan AI",
+        "source": "manual",
+        "sensitivity": "normal",
+        "aiEligible": true
+      },
+      {
+        "key": "tos",
+        "value": "Podcast",
+        "source": "manual",
+        "sensitivity": "normal",
+        "aiEligible": true
+      },
+      {
+        "key": "kibulogi",
+        "value": "Proyek komik dan storytelling digital",
+        "source": "manual",
+        "sensitivity": "normal",
+        "aiEligible": true
+      },
+      {
+        "key": "cang_ajie",
+        "value": "Personal branding dan content creation",
+        "source": "manual",
+        "sensitivity": "normal",
+        "aiEligible": true
+      }
+    ],
+    "Preferences": [
+      {
+        "key": "communication_style",
+        "value": "Santai, langsung, kritis, tidak menggurui",
+        "source": "manual",
+        "sensitivity": "normal",
+        "aiEligible": true
+      },
+      {
+        "key": "formatting_preference",
+        "value": "Menghindari jawaban dengan simbol dekoratif dan formatting berlebihan",
+        "source": "manual",
+        "sensitivity": "normal",
+        "aiEligible": true
+      },
+      {
+        "key": "ai_partnership_role",
+        "value": "Menginginkan AI sebagai critical thinking partner",
+        "source": "manual",
+        "sensitivity": "normal",
+        "aiEligible": true
+      }
+    ],
+    "Decisions": [
+      {
+        "key": "primary_interface_telegram",
+        "value": "Anggana menggunakan Telegram sebagai salah satu antarmuka utama",
+        "source": "manual",
+        "sensitivity": "normal",
+        "aiEligible": true
+      },
+      {
+        "key": "ai_provider_hybrid",
+        "value": "Gemini menjadi provider AI utama, OpenAI sebagai fallback sesuai konfigurasi hybrid yang telah disepakati",
+        "source": "manual",
+        "sensitivity": "normal",
+        "aiEligible": true
+      },
+      {
+        "key": "ai_monthly_budget",
+        "value": "Batas anggaran API AI maksimal Rp50.000 per bulan",
+        "source": "manual",
+        "sensitivity": "normal",
+        "aiEligible": true
+      }
+    ],
+    "Goals": [
+      {
+        "key": "career_goal",
+        "value": "Mengembangkan karier sebagai dosen",
+        "source": "manual",
+        "sensitivity": "normal",
+        "aiEligible": true
+      },
+      {
+        "key": "education_goal",
+        "value": "Melanjutkan pendidikan S2",
+        "source": "manual",
+        "sensitivity": "normal",
+        "aiEligible": true
+      },
+      {
+        "key": "business_goal",
+        "value": "Mengembangkan bisnis edukasi digital",
+        "source": "manual",
+        "sensitivity": "normal",
+        "aiEligible": true
+      },
+      {
+        "key": "productivity_goal",
+        "value": "Membangun sistem produktivitas pribadi berbasis AI",
+        "source": "manual",
+        "sensitivity": "normal",
+        "aiEligible": true
+      }
+    ]
+  }
+}

@@ -1,0 +1,30 @@
+/* Single source of truth synchronized with root design-tokens.json (Anggana Cita v1.2b) */
+:root {
+  --color-brand: #6256D9;
+  --color-brand-deep: #40378F;
+  --color-accent-warm: #F59A55;
+  --color-accent-pink: #F2B5D6;
+  --color-accent-mint: #A9D9C7;
+  --color-accent-blue: #AFCDF6;
+  --color-background: #F7F6F3;
+  --color-surface: #FFFFFF;
+  --color-surface-soft: #F0EEFA;
+  --color-text-primary: #25243A;
+  --color-text-secondary: #77768A;
+  --color-border: #E8E6EF;
+  --color-success: #2E946E;
+  --color-warning: #D88B31;
+  --color-danger: #C94D5A;
+
+  --radius-small: 12px;
+  --radius-medium: 18px;
+  --radius-large: 24px;
+  --radius-pill: 999px;
+
+  --shadow-card: 0 8px 28px rgba(39, 34, 76, 0.07);
+  --shadow-floating: 0 14px 40px rgba(39, 34, 76, 0.12);
+
+  --motion-fast: 140ms;
+  --motion-normal: 220ms;
+  --motion-slow: 320ms;
+}

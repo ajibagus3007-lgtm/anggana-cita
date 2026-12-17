@@ -1,0 +1,43 @@
+# Environment & secrets (NEVER commit)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*credentials*.json
+*secret*
+
+# Dependencies & build artifacts
+node_modules/
+.next/
+out/
+dist/
+build/
+.vercel/
+*.tsbuildinfo
+
+# Local SQLite databases & journals
+data/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.db
+*.db-wal
+*.db-shm
+
+# Logs & temp media
+logs/
+*.log
+tmp/
+temp/
+*.mp4
+*.mov
+*.mkv
+*.mp3
+*.wav
+
+# OS & editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

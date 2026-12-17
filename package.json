@@ -1,0 +1,20 @@
+{
+  "name": "anggana-cita",
+  "version": "1.2.0-beta.1",
+  "private": true,
+  "description": "Anggana Cita v1.2b - Personal Operating System",
+  "workspaces": [
+    "apps/backend",
+    "automation/telegram-poller"
+  ],
+  "scripts": {
+    "test:backend": "node --test apps/backend/test/*.test.mjs",
+    "test:poller": "node --test automation/telegram-poller/test/*.test.mjs",
+    "test": "npm run test:backend && npm run test:poller",
+    "poller:start": "node --env-file=.env automation/telegram-poller/src/index.mjs",
+    "backend:start": "node --env-file=.env apps/backend/src/server.mjs"
+  },
+  "engines": {
+    "node": ">=24.0.0"
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "product": "Anggana Cita",
+  "version": "1.2b",
+  "direction": "Soft Playful Productivity",
+  "color": {
+    "brand": "#6256D9",
+    "brandDeep": "#40378F",
+    "accentWarm": "#F59A55",
+    "accentPink": "#F2B5D6",
+    "accentMint": "#A9D9C7",
+    "accentBlue": "#AFCDF6",
+    "background": "#F7F6F3",
+    "surface": "#FFFFFF",
+    "surfaceSoft": "#F0EEFA",
+    "textPrimary": "#25243A",
+    "textSecondary": "#77768A",
+    "border": "#E8E6EF",
+    "success": "#2E946E",
+    "warning": "#D88B31",
+    "danger": "#C94D5A"
+  },
+  "typography": {
+    "heading": "Plus Jakarta Sans",
+    "body": "Inter",
+    "mono": "JetBrains Mono"
+  },
+  "radius": {
+    "small": 12,
+    "medium": 18,
+    "large": 24,
+    "pill": 999
+  },
+  "spacingPx": [4, 8, 12, 16, 24, 32, 40, 48, 64],
+  "shadow": {
+    "card": "0 8px 28px rgba(39, 34, 76, 0.07)",
+    "floating": "0 14px 40px rgba(39, 34, 76, 0.12)"
+  },
+  "breakpointsPx": {
+    "mobileMax": 767,
+    "tabletMin": 768,
+    "desktopMin": 1024,
+    "wideMin": 1440
+  },
+  "motion": {
+    "fastMs": 140,
+    "normalMs": 220,
+    "slowMs": 320,
+    "reducedMotion": "Respect prefers-reduced-motion"
+  }
+}

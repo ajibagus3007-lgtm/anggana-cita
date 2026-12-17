@@ -1,0 +1,22 @@
+erDiagram
+  PROFILES ||--o{ PROJECTS : owns
+  PROFILES ||--o{ TASKS : owns
+  PROJECTS ||--o{ TASKS : contains
+  PROFILES ||--o{ MEMORIES : stores
+  PROFILES ||--o{ FAMILY_MEMBERS : manages
+  FAMILY_MEMBERS ||--o{ FAMILY_PRIVATE_RECORDS : has
+  PROFILES ||--o{ CONVERSATIONS : starts
+  CONVERSATIONS ||--o{ MESSAGES : contains
+  PROFILES ||--o{ ASSETS : owns
+  PROFILES ||--o{ INBOX_ITEMS : receives
+  PROFILES ||--o{ CONTENT_ITEMS : creates
+  CONTENT_ITEMS ||--o{ PUBLISHING_JOBS : distributed_as
+  PROFILES ||--o{ PLATFORM_ACCOUNTS : connects
+  PLATFORM_ACCOUNTS ||--o{ PUBLISHING_JOBS : targets
+  APPROVAL_REQUESTS ||--o{ PUBLISHING_JOBS : authorizes
+  PROFILES ||--o{ APPROVAL_REQUESTS : requests
+  PROFILES ||--o{ AUTOMATION_JOBS : queues
+  AUTOMATION_JOBS ||--o{ AUTOMATION_RUNS : executes
+  PROFILES ||--o{ INTEGRATIONS : configures
+  PROFILES ||--o{ AUDIT_LOGS : generates
+  ASSETS ||--o{ CONTENT_ITEMS : source_for
